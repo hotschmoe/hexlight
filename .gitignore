@@ -1,6 +1,6 @@
-build/
-pkg/
-tools/
+/build/
+/pkg/
+/tools/
 *.exe
 *.obj
 *.o
