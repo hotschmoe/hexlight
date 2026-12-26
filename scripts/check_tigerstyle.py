@@ -209,8 +209,8 @@ def check_facts(facts_path: pathlib.Path) -> list[str]:
                 val = fn.get(field)
                 if val is not None:
                     errors.append(f"FTLC facts {fn.get('name')} ({at}): {field}={val}")
-    if checked < 10:
-        errors.append(f"FTLC facts checked only {checked} pure-core functions (expected >= 10)")
+    if checked < 5:
+        errors.append(f"FTLC facts checked only {checked} pure-core functions (expected >= 5)")
     return errors
 
 

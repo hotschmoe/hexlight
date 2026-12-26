@@ -28,12 +28,12 @@ if (-not (Test-Path $clang)) {
 Write-Output '--- 2. Build & Run DST with Native ARM64 Clang ---'
 $dstExe = Join-Path $bld 'hexlight_dst_clang.exe'
 $swivExe = Join-Path $bld 'swiv_stamp.exe'
-& $clang -std=c++23 -O2 -Wall -Wextra -Werror -Wconversion -fno-exceptions -fno-rtti `
-    -D_CRT_SECURE_NO_WARNINGS @coreSrc -o $dstExe
+& $clang -std=c++23 -O2 -ffp-contract=off -Wall -Wextra -Werror -Wconversion `
+    -fno-exceptions -fno-rtti -D_CRT_SECURE_NO_WARNINGS @coreSrc -o $dstExe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-& $clang -std=c++23 -O2 -Wall -Wextra -Werror -Wconversion -fno-exceptions -fno-rtti `
-    -D_CRT_SECURE_NO_WARNINGS $swivSrc -o $swivExe
+& $clang -std=c++23 -O2 -ffp-contract=off -Wall -Wextra -Werror -Wconversion `
+    -fno-exceptions -fno-rtti -D_CRT_SECURE_NO_WARNINGS $swivSrc -o $swivExe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 & $dstExe --seeds $Seeds --qwen4-plan
@@ -54,7 +54,10 @@ foreach ($cand in $ftlcCandidates) {
 if ($ftlc) {
     Write-Output "--- 3. Build & Run DST with FTLC ($ftlc) ---"
     $ftlcExe = Join-Path $bld 'hexlight_dst_ftlc.exe'
-    & $ftlc -std=c++23 -O3 -Wall -Wextra -Werror @coreSrc -o $ftlcExe
+    $factsJson = Join-Path $bld 'facts.json'
+    & $ftlc -std=c++23 -O3 -Wall -Wextra -Werror "--facts=$factsJson" @coreSrc -o $ftlcExe
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python (Join-Path $root 'scripts\check_tigerstyle.py') --facts $factsJson
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     & $ftlcExe --seeds $Seeds
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
