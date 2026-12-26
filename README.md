@@ -52,10 +52,12 @@ Detailed verified test receipts are logged in [docs/SPIKE_LOG.md](docs/SPIKE_LOG
 
 ## Verified Spike Summary
 
-- **TigerStyle**: `files=13`, `functions=96`, `assertions=224` (`2.33/fn`), zero post-init heap
-  allocations.
-- **DST (`256` seeds, ARM64 Clang 22.1.8)**: `arena_peak=276,480 B`, `DST_DIGEST=0x254fa1af366e098b`,
-  `4/4` fault injections caught.
+- **TigerStyle + FTLC `--facts`**: `files=13`, `functions=96`, `assertions=224` (`2.33/fn`); FTLC
+  `0.4.24` confirms zero allocations, throws, or syscalls across pure-core engine functions.
+- **Bit-exact DST (`256` seeds across FTLC & Clang)**: `arena_peak=276,480 B`,
+  `DST_DIGEST=0xdc6878cdec10f047` identical across `ftlc-x64-linux`, `ftlc-x64-windows` (`-O0` and
+  `-O3`), and ARM64 Clang `22.1.8` (`-ffp-contract=off`); FTLC `-fsanitize=undefined` (`32` seeds)
+  passed; `4/4` fault injections caught.
 - **Live Hexagon v81 NPU (`HTP0`, `2048x512`)**: `2.0` to `4.0 bpw` EXL3 `mul1` + `H_128` all
   passed (`NMSE 3.76e-8 .. 4.63e-8` vs FP64 oracle); 1-bit `spoil_mask=1` corruption caught at
   `NMSE 1.33e-5`.

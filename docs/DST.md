@@ -9,8 +9,9 @@ must be reproducible from a single 64-bit integer seed without requiring live NP
 1. **Single-seed determinism**:
    - All test generation uses a self-contained SplitMix64 PRNG (`src/core/prng.hpp`).
    - Output digests (`FNV-1a` over normalized outputs, oracle residuals, and simulation stats)
-     depend only on `--seeds` and must match bit-for-bit across `ftlc` (x86-64 Linux / Windows PE)
-     and LLVM `clang++` (Windows ARM64).
+     depend only on `--seeds` and match bit-for-bit (`0xdc6878cdec10f047` at `256` seeds) across
+     `ftlc` (`x64-linux` / `x64-windows` `-O0` & `-O3`) and LLVM `clang++` (`arm64` with
+     `-ffp-contract=off`).
 2. **Paired independent implementations (Oracle vs Super-Tile HVX Model)**:
    - The FP64 reference oracle (`exl3_reference_gemv_f64`) decodes directly from raw HuggingFace
      `[K / 16, N / 16, 8 * bits2]` `uint16` trellis buffers.

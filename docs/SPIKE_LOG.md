@@ -13,14 +13,21 @@ Result:
 TIGERSTYLE_PASS files=13 functions=96 assertions=224 avg_per_fn=2.33
 ```
 
-## 2. Deterministic Simulation Testing & `Qwen4-35B-A3B` Memory Plan (ARM64 Clang 22.1.8)
+## 2. Cross-Platform FTLC 0.4.24 & ARM64 Clang DST Receipts
 
-Command (`scripts/build-dst.ps1`):
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/build-dst.ps1
-```
-Compiler flags:
-`-std=c++23 -O2 -Wall -Wextra -Werror -Wconversion -fno-exceptions -fno-rtti`
+Compilers verified:
+- **FTLC `0.4.24` (`x64-linux` CI run `51979936515`)**: `-std=c++23 -O3 -Wall -Wextra -Werror --facts=build/facts.json`
+- **FTLC `0.4.24` (`x64-linux` UBSan CI)**: `-std=c++23 -O0 -fsanitize=undefined`
+- **FTLC `0.4.24` (`x64-windows` cross-built in CI, executed locally via Windows Prism)**: `-std=c++23 -O3 -Wall -Wextra -Werror --facts=build/facts.json`
+- **LLVM Clang `22.1.8` (`aarch64-pc-windows-msvc`)**: `-std=c++23 -O2 -ffp-contract=off -Wall -Wextra -Werror -Wconversion -fno-exceptions -fno-rtti`
+
+### `--facts` Effect & Allocation Audit (`ftlc 0.4.24`)
+
+Both Linux CI and local Windows FTLC runs pass `python scripts/check_tigerstyle.py --facts build/facts.json`:
+every pure-core function emitted under `src/exl3/`, `src/qwen4/`, and `src/sim/` (`exl3_repack_raw_to_htp`,
+`exl3_reference_gemv_f64`, `npu_sim_exl3_gemv`, `exl3_build_bit_windows`, `exl3_fwht_128_inplace`,
+`exl3_decode_htp_tile_16x16_i8`, `exl3_mul1_decode_f32`) reports `allocates=null`, `may_throw=null`,
+and `syscall=null`.
 
 ### `Qwen4-35B-A3B` EXL3 Static Memory & VTCM Plans (`context=8192`)
 
@@ -33,10 +40,19 @@ Compiler flags:
 
 Every preset fits cleanly under the `8 MiB` (`8192 KiB`) Hexagon v81 VTCM budget.
 
-### Seeded DST & Fault Injection Receipt
+### Bit-Exact Cross-Compiler DST Receipt (`256` Seeds & Fault Injection)
+
+All four targets (`ftlc-x64-linux -O3`, `ftlc-x64-windows -O3`, `ftlc-x64-windows -O0`, and
+`clang++ arm64 -O2 -ffp-contract=off`) produced the exact same digest:
 
 ```text
-DST_PASS seeds=256 ops=257 dma_read=7000576B vtcm_peak=134144B arena_peak=276480B DST_DIGEST=0x254fa1af366e098b
+DST_PASS seeds=256 ops=257 dma_read=7000576B vtcm_peak=134144B arena_peak=276480B DST_DIGEST=0xdc6878cdec10f047
+```
+
+FTLC `-O0 -fsanitize=undefined` (`32` seeds) also passed cleanly:
+
+```text
+DST_PASS seeds=32 ops=33 dma_read=819712B vtcm_peak=133120B arena_peak=141312B DST_DIGEST=0x9e62aed5e0cf137b
 ```
 
 Coverage:
