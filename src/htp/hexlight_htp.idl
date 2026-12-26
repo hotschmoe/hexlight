@@ -1,0 +1,31 @@
+// FastRPC IDL contract for the hexlight Hexagon v81 EXL3 spike.
+
+#ifndef HEXLIGHT_HTP_IDL
+#define HEXLIGHT_HTP_IDL
+
+#include "AEEStdDef.idl"
+#include "remote.idl"
+
+interface hexlight_htp : remote_handle64 {
+    AEEResult query_hw(
+        rout uint32 n_threads,
+        rout uint32 n_hvx,
+        rout uint32 n_hmx,
+        rout uint64 vtcm_bytes
+    );
+
+    AEEResult exl3_gemv_spike(
+        in uint32 rows_n,
+        in uint32 cols_k,
+        in uint32 bits2,
+        in uint32 spoil_mask,
+        in sequence<uint8> packed_tiles,
+        in sequence<float> x_in,
+        in sequence<float> suh,
+        in sequence<float> svh,
+        rout sequence<float> y_out,
+        rout uint64 dsp_cycles
+    );
+};
+
+#endif /* HEXLIGHT_HTP_IDL */

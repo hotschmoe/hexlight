@@ -1,0 +1,61 @@
+# `hexlight`
+
+Zero-dependency Hexagon v81 NPU inference engine in C/C++23 targeting `Qwen4-35B-A3B` with
+variable-bpw **EXL3 (`mul1` + `H_128`)** quantization, built under strict
+[TigerStyle](docs/TIGER_STYLE.md), compiled
+with **FTLC** (`rysana-os/ftlc`) and Qualcomm Hexagon Tools, and verified with **Deterministic
+Simulation Testing (DST)**.
+
+## Project Pillars
+
+- **Hexagon v81 native (`128 K x 64 N` HVX super-tiles)**: Word-interleaved across 32 `uint32`
+  lanes so a single 128-byte vector load feeds all 32 `16x16` sub-tiles simultaneously with zero
+  gathers or padding across `Qwen4-35B-A3B` linear projections.
+- **EXL3 (`mul1`) variable half-bit quantization**: Single parameterized codec supporting `2.0` to
+  `8.0` bpw (`bits2 in {4,5,6,7,8,10,12,14,16}`), paired with `H_128` Hadamard rotation (`suh`,
+  `svh`).
+- **TigerStyle + Zero Dependencies**: Static bump-arena memory only (`malloc`/`new`/`std::vector`/
+  `std::string` banned), `<= 70` lines per function, `<= 100` columns, `>= 2` always-active
+  assertions per function, enforced by
+  [check_tigerstyle.py](scripts/check_tigerstyle.py)
+  and FTLC `--facts` effect checks.
+- **Deterministic Simulation Testing (DST)**: Single-seed SplitMix64 generator driving paired
+  raw-HF FP64 oracle vs HTP super-tile simulator (`SIM_MODE_HVX_FP32` and `SIM_MODE_HVX_INT8`) plus
+  mandatory fault-injection negative controls.
+
+## Repository Layout
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Hardware & `Qwen4-35B-A3B` geometry, VTCM budget, and FTLC/FastRPC plane split.
+- [docs/EXL3_FORMAT.md](docs/EXL3_FORMAT.md) — Exact `mul1` codebook and `128x64` HVX super-tile binary layout.
+- [docs/DST.md](docs/DST.md) — Simulation testing and injected fault suite.
+- [docs/TIGER_STYLE.md](docs/TIGER_STYLE.md) — Verbatim upstream TigerBeetle specification.
+- `src/core/` — Fixed types, trap assertions, static `Arena`, deterministic `Prng` / FNV-1a.
+- `src/exl3/` — Parameterizable EXL3 (`mul1` + `H_128`) encoder/decoder, repack/unpack, FP64 oracle.
+- `src/qwen4/` — Compile-time aligned `Qwen4-35B-A3B` geometry & mixed-bpw VTCM planner.
+- `src/sim/` — Simulated Hexagon v81 HVX engine with VTCM & fault injection.
+- `src/dst/` — Static-arena DST runner (`--seeds N --qwen4-plan`).
+- `src/htp/` — Hexagon v81 DSP FastRPC IDL & HVX micro-kernel (`hexagon-clang`).
+- `src/hal/` — Thin native Windows ARM64 FastRPC driver & live `HTP0` EXL3 spike.
+- `src/tools/` — Zero-dependency ELF32/ELF64 SWIV stamper (`swiv_stamp.cpp`).
+
+## Build & Verification
+
+```powershell
+# 1. TigerStyle check + DST + swiv_stamp (Clang 22 + local FTLC if present)
+powershell -ExecutionPolicy Bypass -File scripts/build-dst.ps1
+
+# 2. Hexagon v81 DSP kernel (.so) + SWIV + catalog signing + native ARM64 FastRPC spike
+powershell -ExecutionPolicy Bypass -File scripts/build-htp.ps1 -CertPath <pfx>
+```
+
+Detailed verified test receipts are logged in [docs/SPIKE_LOG.md](docs/SPIKE_LOG.md).
+
+## Verified Spike Summary
+
+- **TigerStyle**: `files=13`, `functions=96`, `assertions=224` (`2.33/fn`), zero post-init heap
+  allocations.
+- **DST (`256` seeds, ARM64 Clang 22.1.8)**: `arena_peak=276,480 B`, `DST_DIGEST=0x254fa1af366e098b`,
+  `4/4` fault injections caught.
+- **Live Hexagon v81 NPU (`HTP0`, `2048x512`)**: `2.0` to `4.0 bpw` EXL3 `mul1` + `H_128` all
+  passed (`NMSE 3.76e-8 .. 4.63e-8` vs FP64 oracle); 1-bit `spoil_mask=1` corruption caught at
+  `NMSE 1.33e-5`.

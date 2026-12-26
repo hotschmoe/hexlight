@@ -1,0 +1,76 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ftlc-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download FTLC 0.4.24
+        run: |
+          mkdir -p tools/bin build
+          curl -fsSL https://github.com/rysana-os/ftlc/releases/download/0.4.24/ftlc-x64-linux -o tools/bin/ftlc
+          curl -fsSL https://github.com/rysana-os/ftlc/releases/download/0.4.24/checksums.txt -o build/ftlc_checksums.txt
+          expected=$(awk '$2 == "ftlc-x64-linux" {print $1}' build/ftlc_checksums.txt)
+          actual=$(sha256sum tools/bin/ftlc | awk '{print $1}')
+          test "$expected" = "$actual"
+          chmod +x tools/bin/ftlc
+          ./tools/bin/ftlc --version
+
+      - name: Build DST and swiv_stamp with FTLC
+        run: |
+          ./tools/bin/ftlc -std=c++23 -O3 -Wall -Wextra -Werror --facts=build/facts.json \
+            src/exl3/exl3_codec.cpp src/qwen4/qwen4_plan.cpp src/sim/npu_sim.cpp \
+            src/dst/dst_main.cpp -o build/hexlight_dst
+          ./tools/bin/ftlc -std=c++23 -O0 -fsanitize=undefined \
+            src/exl3/exl3_codec.cpp src/qwen4/qwen4_plan.cpp src/sim/npu_sim.cpp \
+            src/dst/dst_main.cpp -o build/hexlight_dst_ubsan
+          ./tools/bin/ftlc -std=c++23 -O3 -Wall -Wextra -Werror \
+            src/tools/swiv_stamp.cpp -o build/swiv_stamp
+
+      - name: Verify TigerStyle, FTLC facts, DST, and UBSan
+        run: |
+          python3 scripts/check_tigerstyle.py --facts build/facts.json
+          ./build/hexlight_dst --seeds 256 --qwen4-plan
+          ./build/hexlight_dst_ubsan --seeds 32
+
+  ftlc-windows-cross:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cross-build FTLC x64-windows compiler
+        run: |
+          mkdir -p build/ftlc_src build/cross_out
+          curl -fsSL https://github.com/rysana-os/ftlc/releases/download/0.4.24/ftlc-x64-linux -o build/ftlc-linux
+          chmod +x build/ftlc-linux
+          git clone --depth 1 --branch 0.4.24 https://github.com/rysana-os/ftlc.git build/ftlc_src
+          cd build/ftlc_src
+          mkdir -p build/gen/x64-windows build/x64-windows
+          flags="-std=c++23 -O3 -Wall -Wextra -Wno-unused-parameter"
+          ../../build/ftlc-linux -std=c++23 -O3 src/tools/mkembed.cpp -o build/mkembed
+          build/mkembed src build/gen/x64-windows x64-windows
+          defines="-DFTL_ARCH_X64 -DFTL_OS_WINDOWS"
+          ../../build/ftlc-linux -std=c++23 -O3 $defines -Isrc -Ibuild/gen/x64-windows \
+            src/tools/mkimage.cpp -o build/mkimage-x64-windows
+          build/mkimage-x64-windows build/gen/x64-windows/libimage.bin build/gen/x64-windows/libimage_embed.cpp
+          ../../build/ftlc-linux $flags $defines -Isrc -Ibuild/gen/x64-windows \
+            src/unity.cpp -static -o build/cross-x64-windows
+          build/cross-x64-windows $flags $defines -Isrc -Ibuild/gen/x64-windows \
+            src/unity.cpp -o ../../build/cross_out/ftlc.exe
+
+      - name: Upload ftlc.exe (x64-windows)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ftlc-x64-windows
+          path: build/cross_out/ftlc.exe
