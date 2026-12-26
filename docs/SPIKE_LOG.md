@@ -94,3 +94,32 @@ Notes:
   across `2.0, 2.5, 3.0, 3.5, 4.0 bpw` on live `HTP0` with `NMSE <= 4.63e-8` vs exact FP64 oracle.
 - Single-bit weight corruption (`spoil_mask=1` out of `~3.1M` bits) raises `NMSE` by `~287x`
   (`4.63e-8 -> 1.33e-5`), cleanly caught by the exact `1e-5` oracle gate.
+
+## 4. Compiler Speed & Runtime Benchmark: FTLC vs `zig c++` vs `clang++`
+
+Measured on the 4 core C++23 DST translation units (`exl3_codec.cpp`, `qwen4_plan.cpp`,
+`npu_sim.cpp`, `dst_main.cpp`) over 5 runs on Snapdragon X2 Elite Extreme Windows 11 ARM64.
+All three `-O3` binaries passed cleanly with identical `DST_DIGEST=0xdc6878cdec10f047`:
+
+```powershell
+zig c++ -std=c++23 -O3 -ffp-contract=off -Wall -Wextra -Werror -Wconversion `
+  -fno-exceptions -fno-rtti `
+  src/exl3/exl3_codec.cpp src/qwen4/qwen4_plan.cpp src/sim/npu_sim.cpp src/dst/dst_main.cpp `
+  -o build/hexlight_dst_zig.exe
+```
+
+| Toolchain & Opt | Host Binary Arch | Cold Build | Warm Median Compile | `-O3` Exe Size | `--seeds 256` Run |
+|---|---|---:|---:|---:|---:|
+| **`ftlc 0.4.24 -O3`** (`FTLC_NOCACHE=1`) | x64 (Prism) | — | **`38.7 ms`** (`41.7–57.5 ms` unique outputs) | **`61,440 B`** | `145.4 ms` |
+| **`ftlc 0.4.24 -O0`** (`FTLC_NOCACHE=1`) | x64 (Prism) | — | **`27.5 ms`** | — | — |
+| **`zig c++ 0.17.0 -O3`** (warm CRT cache) | ARM64 native | `17,337.8 ms` (`-O2`) | **`351.3 ms`** | `209,408 B` | **`88.6 ms`** |
+| **`zig c++ 0.17.0 -O0`** (warm CRT runs 2–5) | ARM64 native | `17,792 ms` | **`259.0 ms`** | — | — |
+| **`clang++ 22.1.8 -O3`** (MSVC link) | ARM64 native | — | `541.6 ms` | `173,056 B` | `96.5 ms` |
+| **`clang++ 22.1.8 -O0`** (MSVC link) | ARM64 native | — | `232.5 ms` | — | — |
+
+Observations:
+- Even under Windows ARM64 x64 Prism emulation with cache off, `ftlc.exe` compiles ~9.1x faster
+  than warm native ARM64 `zig c++` (`38.7 ms` vs `351.3 ms`) and ~14.0x faster than native
+  `clang++` (`541.6 ms`), while producing a 3.4x smaller executable (`61 KiB` vs `209 KiB`).
+- Native ARM64 `zig c++` (`88.6 ms`) and `clang++` (`96.5 ms`) execute CPU workloads ~1.6x faster
+  than Prism-emulated x64 (`145.4 ms`) and link natively against Windows ARM64 `libcdsprpc.dll`.

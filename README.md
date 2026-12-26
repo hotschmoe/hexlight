@@ -25,10 +25,12 @@ Simulation Testing (DST)**.
 
 ## Repository Layout
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Hardware & `Qwen4-35B-A3B` geometry, VTCM budget, and FTLC/FastRPC plane split.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Hardware & `Qwen4-35B-A3B` geometry, VTCM budget, and FTLC/Zig/FastRPC plane split.
 - [docs/EXL3_FORMAT.md](docs/EXL3_FORMAT.md) — Exact `mul1` codebook and `128x64` HVX super-tile binary layout.
 - [docs/DST.md](docs/DST.md) — Simulation testing and injected fault suite.
 - [docs/TIGER_STYLE.md](docs/TIGER_STYLE.md) — Verbatim upstream TigerBeetle specification.
+- [docs/SPIKE_LOG.md](docs/SPIKE_LOG.md) — Verified FTLC CI, compile benchmark, DST, and live `HTP0` receipts.
+- [docs/HANDOFF.md](docs/HANDOFF.md) — Session onboarding, toolchain quickstart, references, and next milestones.
 - `src/core/` — Fixed types, trap assertions, static `Arena`, deterministic `Prng` / FNV-1a.
 - `src/exl3/` — Parameterizable EXL3 (`mul1` + `H_128`) encoder/decoder, repack/unpack, FP64 oracle.
 - `src/qwen4/` — Compile-time aligned `Qwen4-35B-A3B` geometry & mixed-bpw VTCM planner.
@@ -44,11 +46,18 @@ Simulation Testing (DST)**.
 # 1. TigerStyle check + DST + swiv_stamp (Clang 22 + local FTLC if present)
 powershell -ExecutionPolicy Bypass -File scripts/build-dst.ps1
 
-# 2. Hexagon v81 DSP kernel (.so) + SWIV + catalog signing + native ARM64 FastRPC spike
+# 2. Alternative native ARM64 build with zig c++ (bit-identical DST digest)
+zig c++ -std=c++23 -O3 -ffp-contract=off -Wall -Wextra -Werror -Wconversion `
+  -fno-exceptions -fno-rtti `
+  src/exl3/exl3_codec.cpp src/qwen4/qwen4_plan.cpp src/sim/npu_sim.cpp src/dst/dst_main.cpp `
+  -o build/hexlight_dst_zig.exe
+
+# 3. Hexagon v81 DSP kernel (.so) + SWIV + catalog signing + native ARM64 FastRPC spike
 powershell -ExecutionPolicy Bypass -File scripts/build-htp.ps1 -CertPath <pfx>
 ```
 
-Detailed verified test receipts are logged in [docs/SPIKE_LOG.md](docs/SPIKE_LOG.md).
+Detailed verified test receipts are logged in [docs/SPIKE_LOG.md](docs/SPIKE_LOG.md); see
+[docs/HANDOFF.md](docs/HANDOFF.md) for Session 2 onboarding and next milestones.
 
 ## Verified Spike Summary
 

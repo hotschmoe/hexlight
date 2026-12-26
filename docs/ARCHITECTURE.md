@@ -60,3 +60,27 @@ FastRPC** (`libcdsprpc.dll`), `hexlight` cleanly separates three planes:
 3. **Plane 3 — Thin Native Windows ARM64 FastRPC HAL (`src/hal/`)**:
    - Minimal zero-dependency native ARM64 host spike (`hexlight_htp_spike.exe`) using Windows SCM
      (`qcnspmcdm`) to load ARM64 `libcdsprpc.dll` and invoke `libhexlight-htp-v81.so` on live `HTP0`.
+
+### Dual Host Compiler Strategy: FTLC + `zig c++` (Until Native `a64-windows` FTLC)
+
+Pure-core sources compile cleanly with **both** **FTLC `0.4.24`** (`ftlc`) and native ARM64
+**`zig c++ 0.17.0`** / **LLVM `clang++ 22.1.8`**, giving complementary strengths:
+
+- **Why FTLC leads the inner edit-compile-DST loop & static safety gates**:
+  FTLC embeds a binary stdlib image (`libimage.bin`), a precompiled runtime memo, and a compact
+  closed-world compiler/PE-ELF emitter. Even running as `x64-windows` under Windows 11 ARM64 Prism
+  emulation with `FTLC_NOCACHE=1`, `ftlc.exe` builds the DST suite in **`38.7 ms`** (`-O3` median)
+  into a **`61,440 B`** executable — **~9.1x faster** to compile than warm `zig c++` (`351.3 ms`)
+  and **~14.0x faster** than `clang++` (`541.6 ms`) — while emitting `--facts` JSON proofs that pure
+  core functions perform zero allocations, throws, or syscalls.
+- **Why `zig c++` / `clang++` complements FTLC on Windows ARM64 today**:
+  FTLC `0.4.24` currently ships `x64-linux`, `a64-linux`, `a64-macos`, `wasm*-wasi`, and
+  experimental `x64-windows` (no `a64-windows` backend yet, and no Windows DLL `dlopen`).
+  Native ARM64 `zig c++` (`88.6 ms` DST run) and `clang++` (`96.5 ms`) outperform emulated x64
+  (`145.4 ms`) at CPU runtime by **~1.6x**, require minimal setup (`zig c++` bundles Clang +
+  `libc++` + `lld` for Windows/Linux/macOS without MSVC/VS), and provide native ARM64 linking for
+  the Plane 3 FastRPC HAL (`libcdsprpc.dll`).
+- **Determinism across all three toolchains**: Passing `-ffp-contract=off` to `zig c++` and
+  `clang++` yields bit-exact IEEE-754 identity (`DST_DIGEST=0xdc6878cdec10f047`) with `ftlc` at
+  both `-O0` and `-O3`. Once `rysana-os/ftlc` adds an `a64-windows` target, host core/DST builds
+  can consolidate onto native ARM64 FTLC while keeping Plane 2 on `hexagon-clang`.
