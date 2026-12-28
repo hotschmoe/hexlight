@@ -4142,7 +4142,7 @@ void htp_op_idx_heap_finish_l1(
     uint32_t *dst_blocks
 ) {
     HTP_ASSERT(heap_blk != NULL && dst_blocks != NULL && topk >= 1u && topk <= 512u);
-    HTP_ASSERT(sizeof(HVX_Vector) == 128u);
+    HTP_ASSERT(sizeof(uint32_t) == 4u);
     for (uint32_t gap = topk / 2u; gap > 0u; gap /= 2u) {
         for (uint32_t i = gap; i < topk; ++i) {
             const uint32_t key = heap_blk[i];
@@ -4154,13 +4154,7 @@ void htp_op_idx_heap_finish_l1(
             heap_blk[j] = key;
         }
     }
-    if (topk == 512u) {
-        const HVX_UVector *su = (const HVX_UVector *) heap_blk;
-        HVX_UVector *du = (HVX_UVector *) dst_blocks;
-        for (uint32_t v = 0u; v < 16u; ++v) { du[v] = su[v]; }
-    } else {
-        for (uint32_t k = 0u; k < topk; ++k) { dst_blocks[k] = heap_blk[k]; }
-    }
+    memcpy(dst_blocks, heap_blk, (size_t) topk * sizeof(uint32_t));
 }
 
 __attribute__((noinline))

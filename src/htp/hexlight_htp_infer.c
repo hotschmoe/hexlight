@@ -937,7 +937,7 @@ static void htp_inf_worker_hc_norm(const htp_inf_worker_t *w) {
 static void htp_inf_exec_worker_ext(const htp_inf_worker_t *w, uint32_t u, uint32_t bp) {
     HTP_ASSERT(w != NULL && w->worker_id < HTP_MAX_WORKERS && w->begin_idx < w->end_idx);
     HTP_ASSERT(g_inf.cur_vec_out != NULL || w->job_kind == INF_JOB_QSA_HEADS ||
-        w->job_kind == INF_JOB_LM_HEAD_GREEDY);
+        w->job_kind == INF_JOB_LM_HEAD_GREEDY || w->job_kind == INF_JOB_IDX_SCORE);
     const uint32_t wid = w->worker_id;
     if (w->job_kind == INF_JOB_F16_GEMV) {
         htp_op_f16_gemv_rows_hvx(wid, &g_inf.stage[wid], (const uint16_t *) g_inf.cur_vec_a,
