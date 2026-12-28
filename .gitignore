@@ -16,3 +16,10 @@
 facts.json
 .vs/
 .cache/
+/models/
+__pycache__/
+*.pyc
+*.pfx
+*.cer
+*.key
+.hexlight_cache_*.bin

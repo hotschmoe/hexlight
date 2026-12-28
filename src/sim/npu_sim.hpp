@@ -10,6 +10,8 @@ namespace hexlight {
 enum SimMode : u32 {
     SIM_MODE_HVX_FP32 = 0,
     SIM_MODE_HVX_INT8 = 1,
+    SIM_MODE_HVX_INT8_VRMPY = 2,
+    SIM_MODE_HMX_FP16 = 3,
 };
 
 enum SimFault : u32 {
@@ -47,6 +49,31 @@ Status npu_sim_exl3_gemv(
     const f32 *suh,
     const f32 *svh,
     const f32 *x_in,
+    u32 rows_n,
+    u32 cols_k,
+    u32 bits2,
+    Arena *scratch,
+    f32 *y_out,
+    NpuSimStats *stats
+) noexcept;
+
+Status npu_sim_exl3_dequant_fp16(
+    const NpuSimConfig *cfg,
+    const u32 *htp_words,
+    u32 rows_n,
+    u32 cols_k,
+    u32 bits2,
+    u16 *hmx_tiles_out,
+    NpuSimStats *stats
+) noexcept;
+
+Status npu_sim_exl3_prefill_fp16(
+    const NpuSimConfig *cfg,
+    const u32 *htp_words,
+    const f32 *suh,
+    const f32 *svh,
+    const f32 *x_in,
+    u32 batch_m,
     u32 rows_n,
     u32 cols_k,
     u32 bits2,

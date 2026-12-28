@@ -53,6 +53,26 @@ inline void arena_rewind(Arena *arena, u64 mark_bytes) noexcept {
     HL_ASSERT(arena->offset_bytes == mark_bytes);
 }
 
+inline bool arena_can_alloc_aligned(
+    const Arena *arena,
+    u64 size_bytes,
+    u64 align_bytes
+) noexcept {
+    HL_ASSERT(arena != nullptr);
+    HL_ASSERT(is_power_of_two_u64(align_bytes));
+    if (arena->base == nullptr || size_bytes == 0u ||
+        align_bytes > ARENA_DEFAULT_ALIGN_BYTES ||
+        arena->offset_bytes > arena->capacity_bytes) {
+        return false;
+    }
+    const u64 mask = align_bytes - 1u;
+    if (arena->offset_bytes > (~u64{0}) - mask) {
+        return false;
+    }
+    const u64 start = (arena->offset_bytes + mask) & ~mask;
+    return start <= arena->capacity_bytes && size_bytes <= arena->capacity_bytes - start;
+}
+
 inline void *arena_alloc_aligned(
     Arena *arena,
     u64 size_bytes,

@@ -24,6 +24,10 @@ inline constexpr u32 EXL3_SUPERTILE_KT = 8u;
 inline constexpr u32 EXL3_SUPERTILE_NT = 4u;
 inline constexpr u32 EXL3_SUPERTILE_LANES = 32u;
 inline constexpr u32 EXL3_MAX_WORDS_PER_LANE = 64u;
+inline constexpr u32 EXL3_HMX_TILE_DIM = 32u;
+inline constexpr u32 EXL3_HMX_TILE_ELEMS = 1024u;
+inline constexpr u32 EXL3_HMX_TILE_BYTES = 2048u;
+inline constexpr u32 EXL3_HMX_SUPERTILE_TILES = 8u;
 
 struct Exl3BitWindow {
     u8 word0;
@@ -73,12 +77,19 @@ inline u64 exl3_matrix_raw_words(u32 rows_n, u32 cols_k, u32 bits2) noexcept {
 }
 
 f32 exl3_f16_to_f32(u16 half_bits) noexcept;
+f32 exl3_bf16_to_f32(u16 bf16_bits) noexcept;
 u16 exl3_f32_to_f16_rtne(f32 val) noexcept;
 u32 exl3_mul1_bsum(u16 state) noexcept;
 f32 exl3_mul1_decode_f32(u16 state) noexcept;
 i8 exl3_mul1_decode_i8(u16 state) noexcept;
 void exl3_tensor_core_perm(u8 perm_out[EXL3_TILE_ELEMS]) noexcept;
 void exl3_build_bit_windows(u32 bits2, Exl3BitWindow windows_out[EXL3_TILE_ELEMS]) noexcept;
+void exl3_build_bit_windows_nk(u32 bits2, Exl3BitWindow windows_nk_out[EXL3_TILE_ELEMS]) noexcept;
+void exl3_quantize_x16_i8(
+    const f32 x_block[EXL3_TILE_DIM],
+    i8 x_q_out[EXL3_TILE_DIM],
+    f32 *scale_out
+) noexcept;
 void exl3_fwht_128_inplace(f32 vec[EXL3_SUPERTILE_K]) noexcept;
 void exl3_fwht_128_f64_inplace(f64 vec[EXL3_SUPERTILE_K]) noexcept;
 
@@ -119,6 +130,23 @@ void exl3_decode_htp_tile_16x16_i8(
     i8 tile_out[EXL3_TILE_ELEMS]
 ) noexcept;
 
+void exl3_dequant_supertile_hmx_fp16(
+    const u32 *supertile_words,
+    u32 bits2,
+    const Exl3BitWindow windows_nk[EXL3_TILE_ELEMS],
+    u16 hmx_tiles_out[EXL3_HMX_SUPERTILE_TILES * EXL3_HMX_TILE_ELEMS]
+) noexcept;
+
+Status exl3_repack_supertile_bytes(
+    const u8 *raw_bytes,
+    u32 rows_n,
+    u32 cols_k,
+    u32 sk,
+    u32 sn,
+    u32 bits2,
+    u32 *supertile_out
+) noexcept;
+
 Status exl3_repack_raw_to_htp(
     const u16 *raw_words,
     u32 rows_n,
@@ -145,6 +173,36 @@ Status exl3_reference_gemv_f64(
     u32 bits2,
     Arena *scratch,
     f64 *y_out
+) noexcept;
+
+Status exl3_reference_gemm_f64(
+    const u16 *raw_words,
+    const f32 *suh,
+    const f32 *svh,
+    const f32 *x_in,
+    u32 batch_m,
+    u32 rows_n,
+    u32 cols_k,
+    u32 bits2,
+    Arena *scratch,
+    f64 *y_out
+) noexcept;
+
+inline constexpr u32 EXL3_BITS2_Q4LH = 33u;
+inline constexpr u64 EXL3_Q4LH_SUPERTILE_BYTES = 4224ULL;
+
+inline constexpr bool exl3_valid_or_q4lh_bits2(u32 bits2) noexcept {
+    return exl3_valid_bits2(bits2) || bits2 == EXL3_BITS2_Q4LH;
+}
+
+u16 exl3_f32_to_bf16_rtne(f32 val) noexcept;
+
+Status exl3_transquant_raw_to_q4lh(
+    const u16 *raw_words,
+    u32 rows_n,
+    u32 cols_k,
+    u32 raw_bits2,
+    u8 *q4lh_out
 ) noexcept;
 
 } // namespace hexlight

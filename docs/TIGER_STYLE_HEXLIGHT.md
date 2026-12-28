@@ -8,9 +8,9 @@ and via the compiler (FTLC `--facts` + `-Wall -Wextra -Werror` + `-fsanitize=und
 ## Concrete Rules for C++23 (FTLC / Clang) and Hexagon C
 
 1. **Zero external dependencies**:
-   - Pure-core code (`src/core/`, `src/exl3/`, `src/qwen4/`, `src/sim/`) depends only on
-     freestanding C++ headers (`<cstdint>`, `<cstring>`). No `<vector>`, `<string>`, `<cmath>`,
-     exceptions, RTTI, or CMake.
+   - Pure-core code (`src/core/`, `src/exl3/`, `src/qwen4/`, `src/sim/`, `src/safetensors/`)
+     depends only on freestanding C++ headers (`<cstdint>`, `<cstring>`). No `<vector>`,
+     `<string>`, `<cmath>`, exceptions, RTTI, or CMake.
    - Host CLI/tools (`src/dst/`, `src/tools/`) may use `<cstdio>` and `<cstdlib>` only for CLI args
      and stdout/file I/O.
    - The Hexagon v81 DSP kernel (`src/htp/`) uses only standard Qualcomm Hexagon SDK headers and C.
@@ -20,7 +20,8 @@ and via the compiler (FTLC `--facts` + `-Wall -Wextra -Werror` + `-fsanitize=und
 2. **Static allocation only**:
    - All engine buffers live in fixed-size static arenas (`Arena`) allocated once at process startup.
    - `malloc`, `calloc`, `realloc`, `free`, `new`, `delete`, `std::vector`, and `std::string` are
-     banned across `src/core/`, `src/exl3/`, `src/qwen4/`, `src/sim/`, `src/dst/`, and `src/htp/`.
+     banned across `src/core/`, `src/exl3/`, `src/qwen4/`, `src/sim/`, `src/safetensors/`,
+     `src/dst/`, and `src/htp/`.
    - FTLC `--facts` verification fails the build if any pure-core function reports `allocates != null`,
      `may_throw != null`, or `syscall != null`.
 

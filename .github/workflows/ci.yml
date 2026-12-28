@@ -25,14 +25,24 @@ jobs:
           chmod +x tools/bin/ftlc
           ./tools/bin/ftlc --version
 
-      - name: Build DST and swiv_stamp with FTLC
+      - name: Build DST, hexlight_repack, and swiv_stamp with FTLC
         run: |
           ./tools/bin/ftlc -std=c++23 -O3 -Wall -Wextra -Werror --facts=build/facts.json \
-            src/exl3/exl3_codec.cpp src/qwen4/qwen4_plan.cpp src/sim/npu_sim.cpp \
-            src/dst/dst_main.cpp -o build/hexlight_dst
+            src/exl3/exl3_codec.cpp src/qwen4/qwen4_plan.cpp src/qwen4/qwen4_graph.cpp \
+            src/qwen4/qwen4_ngram.cpp src/qwen4/qwen4_bpe.cpp src/qwen4/qwen4_chat.cpp \
+            src/server/tokenizer.cpp src/server/http_proto.cpp src/sim/npu_sim.cpp \
+            src/sim/htp_queue_sim.cpp src/safetensors/safetensors.cpp \
+            src/safetensors/exl3_shard.cpp src/dst/dst_main.cpp -o build/hexlight_dst
           ./tools/bin/ftlc -std=c++23 -O0 -fsanitize=undefined \
-            src/exl3/exl3_codec.cpp src/qwen4/qwen4_plan.cpp src/sim/npu_sim.cpp \
-            src/dst/dst_main.cpp -o build/hexlight_dst_ubsan
+            src/exl3/exl3_codec.cpp src/qwen4/qwen4_plan.cpp src/qwen4/qwen4_graph.cpp \
+            src/qwen4/qwen4_ngram.cpp src/qwen4/qwen4_bpe.cpp src/qwen4/qwen4_chat.cpp \
+            src/server/tokenizer.cpp src/server/http_proto.cpp src/sim/npu_sim.cpp \
+            src/sim/htp_queue_sim.cpp src/safetensors/safetensors.cpp \
+            src/safetensors/exl3_shard.cpp src/dst/dst_main.cpp -o build/hexlight_dst_ubsan
+          ./tools/bin/ftlc -std=c++23 -O3 -Wall -Wextra -Werror -Wno-unused-function \
+            src/exl3/exl3_codec.cpp src/safetensors/safetensors.cpp \
+            src/safetensors/exl3_shard.cpp src/sim/npu_sim.cpp \
+            src/tools/hexlight_repack.cpp -o build/hexlight_repack
           ./tools/bin/ftlc -std=c++23 -O3 -Wall -Wextra -Werror \
             src/tools/swiv_stamp.cpp -o build/swiv_stamp
 

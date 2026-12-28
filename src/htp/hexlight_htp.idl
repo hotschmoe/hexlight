@@ -1,4 +1,4 @@
-// FastRPC IDL contract for the hexlight Hexagon v81 EXL3 spike.
+// FastRPC IDL contract for the hexlight Hexagon v81 EXL3 spike and worker queue.
 
 #ifndef HEXLIGHT_HTP_IDL
 #define HEXLIGHT_HTP_IDL
@@ -25,6 +25,29 @@ interface hexlight_htp : remote_handle64 {
         in sequence<float> svh,
         rout sequence<float> y_out,
         rout uint64 dsp_cycles
+    );
+
+    AEEResult queue_start(
+        in uint64 queue_id,
+        in uint32 num_workers,
+        rout uint32 active_workers,
+        rout uint64 extended_va_probe
+    );
+
+    AEEResult queue_stop(
+        rout uint64 packets_processed,
+        rout uint64 total_dsp_cycles
+    );
+
+    AEEResult map_fd_extended(
+        in int32 fd,
+        in uint64 len_bytes,
+        rout uint64 dsp_va
+    );
+
+    AEEResult unmap_fd_extended(
+        in uint64 dsp_va,
+        in uint64 len_bytes
     );
 };
 

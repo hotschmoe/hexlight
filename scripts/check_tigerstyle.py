@@ -11,7 +11,10 @@ MAX_COLS = 100
 MAX_FN_LINES = 70
 MIN_ASSERT_AVG = 2.0
 
-PURE_DIRS = ("src/core/", "src/exl3/", "src/qwen4/", "src/sim/", "src/dst/", "src/tools/")
+PURE_DIRS = (
+    "src/core/", "src/exl3/", "src/qwen4/", "src/sim/",
+    "src/safetensors/", "src/dst/", "src/tools/"
+)
 DSP_DIR = "src/htp/"
 NO_SIZE_T_DIRS = PURE_DIRS
 
@@ -198,7 +201,7 @@ def check_facts(facts_path: pathlib.Path) -> list[str]:
     data = json.loads(facts_path.read_text(encoding="utf-8"))
     errors = []
     checked = 0
-    pure_core_prefixes = ("core/", "exl3/", "qwen4/", "sim/")
+    pure_core_prefixes = ("core/", "exl3/", "qwen4/", "sim/", "safetensors/")
     for fn in data.get("functions", []):
         if fn.get("runtime", False):
             continue
